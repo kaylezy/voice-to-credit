@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import { Alert, StyleSheet, Text, View, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import BottomNav from './BottomNav';
@@ -24,6 +24,15 @@ export default function RecordReviewScreen() {
     if (!result.ok) {
       setError(result.message);
       setDuplicate(result.code === 'duplicate_transaction');
+      return;
+    }
+    if (result.queued) {
+      Alert.alert(
+        'Saved offline',
+        "No connection right now. Your transaction is stored on this phone and will upload automatically when you're back online."
+      );
+      reset();
+      router.replace('/dashboard');
       return;
     }
     setSavedId(result.id);
@@ -71,6 +80,13 @@ export default function RecordReviewScreen() {
           <Row icon="cube-outline" label="Product" value={draft.product || 'Nil'} />
           <Row icon="list-outline" label="Quantity" value={quantity || 'Nil'} />
           <Row icon="wallet-outline" label="Amount" value={amount !== null ? formatNaira(amount) : 'Nil'} />
+          {draft.type === 'sale' && draft.costAmount.trim() !== '' && (
+            <Row
+              icon="calculator-outline"
+              label="Cost Price"
+              value={formatNaira(Number(draft.costAmount.replace(/[^0-9.]/g, '')) || 0)}
+            />
+          )}
           <Row icon="calendar-outline" label="Date" value={draft.date || 'Today'} />
           {draft.type !== 'expense' && (
             <Row icon="person-outline" label="Customer/Supplier" value={draft.party || 'Nil'} />

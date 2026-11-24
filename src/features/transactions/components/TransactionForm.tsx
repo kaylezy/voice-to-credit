@@ -49,6 +49,13 @@ export function TransactionForm({ mode = "create" }: { mode?: "create" | "edit" 
   const { draft, update } = useTransactionDraft();
   const debt = isDebt(draft.type);
 
+  // "Partially" only makes sense for receivables and payables
+  // (kept visible if an old record already has it, so editing does not break)
+  const statusOptions =
+    debt || draft.status === "partially_paid"
+      ? STATUSES
+      : STATUSES.filter((s) => s.value !== "partially_paid");
+
   const toNum = (s: string) => {
     const n = parseFloat(s.replace(/[^0-9.]/g, ""));
     return Number.isFinite(n) ? n : null;
@@ -75,6 +82,7 @@ export function TransactionForm({ mode = "create" }: { mode?: "create" | "edit" 
               // Debts start as unpaid; everything else starts as paid
               status: type === "receivable" || type === "payable" ? "unpaid" : "paid",
               amountPaid: "",
+              costAmount: "",
             })
           }
         />
@@ -131,6 +139,26 @@ export function TransactionForm({ mode = "create" }: { mode?: "create" | "edit" 
         />
       </View>
 
+      {draft.type === "sale" && (
+        <View style={styles.inputGroup}>
+          <Text style={styles.label}>Cost price (₦, optional)</Text>
+          <TextInput
+            style={styles.input}
+            value={draft.costAmount}
+            onChangeText={(costAmount) => update({ costAmount })}
+            keyboardType="numeric"
+            placeholder="What the goods cost you in total"
+            placeholderTextColor="#9ca3af"
+          />
+          {total !== null && toNum(draft.costAmount) !== null && (
+            <Text style={styles.balanceText}>
+              Profit on this sale: ₦{(total - (toNum(draft.costAmount) ?? 0)).toLocaleString("en-US", { maximumFractionDigits: 2 })}
+            </Text>
+          )}
+          <Text style={styles.hint}>Used to work out your profit.</Text>
+        </View>
+      )}
+
       <View style={styles.inputGroup}>
         <Text style={styles.label}>Date</Text>
         <DateField
@@ -161,7 +189,7 @@ export function TransactionForm({ mode = "create" }: { mode?: "create" | "edit" 
       <View style={styles.inputGroup}>
         <Text style={styles.label}>Payment status</Text>
         <Pills
-          options={STATUSES}
+          options={statusOptions}
           value={draft.status}
           onChange={(status) =>
             update({ status, ...(status !== "partially_paid" ? { amountPaid: "" } : {}) })

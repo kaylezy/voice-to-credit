@@ -14,6 +14,7 @@ export type TxDraft = {
   status: PayStatus;
   dueDate: string;
   amountPaid: string; // only used when a new debt is partly paid
+  costAmount: string;
   notes: string;
   inputMethod: "voice" | "manual";
   confidence: number | null;
@@ -40,6 +41,7 @@ const emptyDraft = (): TxDraft => ({
   status: "paid",
   dueDate: "",
   amountPaid: "",
+  costAmount: "",
   notes: "",
   inputMethod: "manual",
   confidence: null,

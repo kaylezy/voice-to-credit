@@ -1,4 +1,3 @@
-
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -21,6 +20,9 @@ import { GroupedBars, TypeBars, shortNaira } from './AnalyticsCharts';
 
 const naira = (n: number) =>
   `₦${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+
+const nairaSigned = (n: number) =>
+  `${n < 0 ? '-' : ''}₦${Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
 
 const RANGES: { key: Range; label: string }[] = [
   { key: '3m', label: '3 months' },
@@ -216,6 +218,69 @@ export default function AnalyticsSection() {
               );
             })}
           </View>
+
+          {/* Profit */}
+
+          <Text style={styles.section}>Profit</Text>
+
+          {data.profit.costed_sales_count > 0 ? (
+            <>
+              <View style={styles.grid}>
+                {[
+                  {
+                    label: 'Gross Profit',
+                    card: data.profit.gross_profit,
+                    bg: '#0b4f8c',
+                    icon: 'trending-up-outline' as const,
+                  },
+                  {
+                    label: 'Net Profit',
+                    card: data.profit.net_profit,
+                    bg: '#0b4f8c',
+                    icon: 'ribbon-outline' as const,
+                  },
+                ].map((p) => (
+                  <View
+                    key={p.label}
+                    style={[
+                      styles.statCard,
+                      { width: cardW, backgroundColor: p.bg },
+                    ]}
+                  >
+                    <Ionicons name={p.icon} size={20} color="#ffffff" />
+
+                    <Text style={styles.statLabel}>{p.label}</Text>
+
+                    <Text
+                      style={styles.statValue}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                    >
+                      {nairaSigned(p.card.value)}
+                    </Text>
+
+                    <Text style={styles.statChange}>
+                      {changeText(p.card, data.has_previous)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+
+              <Text style={styles.profitNote}>
+                Based on {data.profit.costed_sales_count} of{' '}
+                {data.profit.sales_count} sales that have a cost price
+                {data.profit.gross_margin_pct !== null
+                  ? ` · Gross margin ${data.profit.gross_margin_pct}%`
+                  : ''}
+                .
+              </Text>
+            </>
+          ) : (
+            <Text style={styles.profitNote}>
+              Add a cost price when you record a sale to see your gross and
+              net profit here.
+            </Text>
+          )}
 
           {data.total_count === 0 ? (
             <Text style={styles.empty}>
@@ -595,6 +660,12 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 6,
     opacity: 0.95,
+  },
+
+  profitNote: {
+    fontSize: 11,
+    color: '#6b7280',
+    marginBottom: 12,
   },
 
   panel: {

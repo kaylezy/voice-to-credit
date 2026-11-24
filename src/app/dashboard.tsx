@@ -19,6 +19,7 @@ import BottomNav from "./BottomNav";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useDashboard, type DashboardData } from "@/features/dashboard";
 import { getProfileImageUri } from "@/lib/profile-image";
+import { useOfflineSync } from '@/features/transactions/useOfflineSync';
 
 const naira = (n: number) =>
   `₦${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
@@ -39,7 +40,7 @@ type CardDef = {
 
 const CARD_ROWS: CardDef[][] = [
   [
-        {
+    {
       key: "total_sales",
       label: "Total Sales",
       note: "All time",
@@ -67,7 +68,7 @@ const CARD_ROWS: CardDef[][] = [
     },
     {
       key: "estimated_gross_profit",
-      label: "Est. gross profit",
+      label: "Sales minus purchases",
       note: "Sales minus purchases",
       icon: "trending-up-outline",
       color: "#0b4f8c",
@@ -96,11 +97,12 @@ const CARD_ROWS: CardDef[][] = [
 
 export default function DashboardScreen() {
   const router = useRouter();
+  const pending = useOfflineSync();
   const { data, name, loading, refreshing, error, refresh } = useDashboard();
   const [profileImageUri, setProfileImageUriState] = useState<string | null>(
     null,
   );
-    const { width: screenWidth } = useWindowDimensions();
+  const { width: screenWidth } = useWindowDimensions();
   const [trend, setTrend] = useState<ActivityPoint[] | null>(null);
 
   useFocusEffect(
@@ -167,6 +169,12 @@ export default function DashboardScreen() {
           </View>
         </View>
 
+        {pending > 0 && (
+          <Text style={{ color: '#92400e', fontSize: 12, fontWeight: '600', marginBottom: 8 }}>
+            {pending} transaction{pending === 1 ? '' : 's'} waiting to sync
+          </Text>
+        )}
+
         {loading && (
           <ActivityIndicator
             size="large"
@@ -231,7 +239,7 @@ export default function DashboardScreen() {
                 ))}
               </View>
             ))}
-                        {hasRecords && trend && trend.length > 0 && (
+            {hasRecords && trend && trend.length > 0 && (
               <>
                 <View style={styles.trendsHeader}>
                   <Text style={styles.trendsTitle}>Business Trends</Text>
@@ -423,7 +431,7 @@ const styles = StyleSheet.create({
   trendsDate: { fontSize: 12, color: "#9ca3af" },
   trendsSubtitle: { fontSize: 12, color: "#6b7280", marginBottom: 12 },
   chartsRow: { flexDirection: "row", gap: 12, marginBottom: 20 },
-    chartCard: {
+  chartCard: {
     flex: 1,
     backgroundColor: "#ffffff",
     borderRadius: 14,

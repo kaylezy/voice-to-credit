@@ -1,6 +1,7 @@
 import { apiFetch, type ApiResult } from "@/lib/api";
 import { isDebt, type PayStatus, type TxDraft, type TxType } from "../hooks/useTransactionDraft";
 import { File } from "expo-file-system";
+import { enqueueTransaction, getCurrentUserId, type QueuedTx, type SendResult } from "@/features/transactions/offlineQueue";
 
 type Failure = Extract<ApiResult<unknown>, { ok: false }>;
 
@@ -67,6 +68,11 @@ function parseQuantity(input: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+function parseCost(input: string): number | null {
+  const n = parseFloat(input.replace(/[^0-9.]/g, ""));
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
 export function validateDraft(draft: TxDraft, mode: "create" | "edit" = "create"): string | null {
   if (!draft.product.trim()) return "Enter what was sold, bought or paid for.";
   if (parseAmount(draft.amount) === null) return "Enter an amount greater than 0.";
@@ -91,6 +97,9 @@ export function validateDraft(draft: TxDraft, mode: "create" | "edit" = "create"
         return "Amount paid must be less than the total. Choose Paid if it is fully settled.";
       }
     }
+  }
+  if (draft.type === "sale" && draft.costAmount.trim() && parseCost(draft.costAmount) === null) {
+    return "Cost price must be a number.";
   }
   return null;
 }
@@ -122,6 +131,7 @@ type Parsed = {
   payment_status?: PayStatus;
   notes?: string | null;
   confidence?: number | null;
+  cost_amount?: number | null;
 };
 
 export async function parseTranscript(
@@ -142,6 +152,7 @@ export async function parseTranscript(
       quantity: p.quantity != null ? String(p.quantity) : "",
       unit: p.unit ?? "",
       amount: String(p.amount),
+      costAmount: p.cost_amount != null ? String(p.cost_amount) : "",
       party: p.customer_name ?? p.supplier_name ?? "",
       status: p.payment_status ?? "paid",
       notes: p.notes ?? "",
@@ -153,27 +164,31 @@ export async function parseTranscript(
 
 // ---------- save ----------
 
+type PartyResult = { ok: true; id: string } | { ok: false; message: string; network: boolean };
+
 // Finds the customer/supplier by name, or creates it if it is new
-async function resolveParty(
-  kind: "customers" | "suppliers",
-  name: string
-): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
+async function resolveParty(kind: "customers" | "suppliers", name: string): Promise<PartyResult> {
   const list = await apiFetch<{ id: string; name: string }[]>(`/api/${kind}`);
-  if (!list.ok) return { ok: false, message: describe(list) };
+  if (!list.ok) return { ok: false, message: describe(list), network: list.error === "network_error" };
 
   const match = list.data.find((p) => p.name.trim().toLowerCase() === name.toLowerCase());
   if (match) return { ok: true, id: match.id };
 
   const created = await apiFetch<{ id: string }>(`/api/${kind}`, { method: "POST", body: { name } });
-  if (!created.ok) return { ok: false, message: describe(created) };
+  if (!created.ok) return { ok: false, message: describe(created), network: created.error === "network_error" };
   return { ok: true, id: created.data.id };
 }
+
+type BuiltPayload =
+  | { ok: true; body: Record<string, unknown>; party?: { kind: "customers" | "suppliers"; name: string } }
+  | { ok: false; message: string; network?: boolean };
 
 // Turns the draft into the body the API expects (shared by create and update)
 async function buildPayload(
   draft: TxDraft,
-  mode: "create" | "edit" = "create"
-): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; message: string }> {
+  mode: "create" | "edit" = "create",
+  deferParty = false
+): Promise<BuiltPayload> {
   const problem = validateDraft(draft, mode);
   if (problem) return { ok: false, message: problem };
 
@@ -183,16 +198,23 @@ async function buildPayload(
   const dueDate = isDebt(draft.type) && draft.dueDate.trim() ? parseDateInput(draft.dueDate) : undefined;
 
   const links: { customer_id?: string; supplier_id?: string } = {};
+  let pendingParty: { kind: "customers" | "suppliers"; name: string } | undefined;
   const name = draft.party.trim();
   if (name && draft.type !== "expense") {
     const isCustomer = draft.type === "sale" || draft.type === "receivable";
-    const party = await resolveParty(isCustomer ? "customers" : "suppliers", name);
-    if (!party.ok) return { ok: false, message: party.message };
-    links[isCustomer ? "customer_id" : "supplier_id"] = party.id;
+    const kind = isCustomer ? "customers" : "suppliers";
+    if (deferParty) {
+      pendingParty = { kind, name };
+    } else {
+      const party = await resolveParty(kind, name);
+      if (!party.ok) return { ok: false, message: party.message, network: party.network };
+      links[isCustomer ? "customer_id" : "supplier_id"] = party.id;
+    }
   }
 
   return {
     ok: true,
+    party: pendingParty,
     body: {
       type: draft.type,
       amount,
@@ -207,31 +229,58 @@ async function buildPayload(
       ...(mode === "create" && isDebt(draft.type) && draft.status === "partially_paid"
         ? { amount_paid: parseAmount(draft.amountPaid)! }
         : {}),
+      ...(draft.type === "sale"
+        ? mode === "edit"
+          ? { cost_amount: draft.costAmount.trim() ? parseCost(draft.costAmount) : null }
+          : draft.costAmount.trim() && parseCost(draft.costAmount) !== null
+            ? { cost_amount: parseCost(draft.costAmount) }
+            : {}
+        : {}),
     },
   };
 }
 
-export type SaveResult = { ok: true; id: string } | { ok: false; code?: string; message: string };
+export type SaveResult =
+  | { ok: true; id: string; queued?: boolean }
+  | { ok: false; code?: string; message: string };
+
+async function queueIt(
+  body: Record<string, unknown>,
+  key: string,
+  party?: { kind: "customers" | "suppliers"; name: string }
+): Promise<SaveResult> {
+  const userId = await getCurrentUserId();
+  if (!userId) return { ok: false, message: "Can't reach the server. Check your connection and try again." };
+  await enqueueTransaction({ key, userId, body, party, createdAt: new Date().toISOString() });
+  return { ok: true, id: "", queued: true };
+}
 
 export async function saveTransaction(
   draft: TxDraft,
   idempotencyKey: string,
   allowDuplicate = false
 ): Promise<SaveResult> {
-  const built = await buildPayload(draft);
+  let built = await buildPayload(draft);
+  // Customer/supplier lookup failed because of the network: build it again with the name deferred
+  if (!built.ok && built.network) built = await buildPayload(draft, "create", true);
   if (!built.ok) return { ok: false, message: built.message };
+
+  const body = {
+    ...built.body,
+    input_method: draft.inputMethod,
+    ...(allowDuplicate ? { allow_duplicate: true } : {}),
+  };
+
+  if (built.party) return queueIt(body, idempotencyKey, built.party);
 
   const res = await apiFetch<{ id: string }>("/api/transactions", {
     method: "POST",
     idempotencyKey,
-    body: {
-      ...built.body,
-      input_method: draft.inputMethod,
-      ...(allowDuplicate ? { allow_duplicate: true } : {}),
-    },
+    body,
   });
 
   if (!res.ok) {
+    if (res.error === "network_error") return queueIt(body, idempotencyKey);
     if (res.error === "duplicate_transaction") {
       return {
         ok: false,
@@ -275,6 +324,7 @@ export type Transaction = {
   notes: string | null;
   created_at: string;
   due_date: string | null;
+  cost_amount: number | null;
 };
 
 export type PaymentRow = { id: string; amount: number; paid_at: string; note: string | null };
@@ -310,6 +360,7 @@ export function draftFromTransaction(tx: Transaction, partyName: string | null):
     quantity: tx.quantity != null ? String(tx.quantity) : "",
     unit: tx.unit ?? "",
     amount: String(tx.amount),
+    costAmount: tx.cost_amount != null ? String(tx.cost_amount) : "",
     date: tx.transaction_date,
     party: partyName ?? "",
     status: tx.payment_status,
@@ -385,4 +436,17 @@ export async function addPayment(
     return { ok: false, message: describe(res) };
   }
   return { ok: true };
+}
+
+// Used by the offline queue to upload one stored transaction
+export async function sendQueued(item: QueuedTx): Promise<SendResult> {
+  const body = { ...item.body };
+  if (item.party) {
+    const p = await resolveParty(item.party.kind, item.party.name);
+    if (!p.ok) return { ok: false, network: true }; // try again later
+    body[item.party.kind === "customers" ? "customer_id" : "supplier_id"] = p.id;
+  }
+  const res = await apiFetch("/api/transactions", { method: "POST", idempotencyKey: item.key, body });
+  if (res.ok || res.error === "duplicate_transaction") return { ok: true };
+  return { ok: false, network: res.error === "network_error", status: res.status };
 }

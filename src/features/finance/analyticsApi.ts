@@ -29,6 +29,14 @@ export type Analytics = {
   }[];
   total_count: number;
   total_amount: number;
+    profit: {
+    gross_profit: Card;
+    net_profit: Card;
+    gross_margin_pct: number | null;
+    cogs: number;
+    costed_sales_count: number;
+    sales_count: number;
+  };
 };
 
 export async function fetchAnalytics(range: Range): Promise<Analytics | null> {
