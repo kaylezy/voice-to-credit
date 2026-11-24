@@ -15,7 +15,7 @@ export default function RecordEditScreen() {
 
   const handleUpdate = async () => {
     setError(null);
-    const problem = validateDraft(draft);
+    const problem = validateDraft(draft, 'edit');
     if (problem) return setError(problem);
 
     // Editing a saved transaction: send the changes to the server
@@ -40,7 +40,7 @@ export default function RecordEditScreen() {
         <Text style={styles.sectionTitle}>Edit Transaction</Text>
         <Text style={styles.sectionSubtitle}>Update the details if needed</Text>
 
-        <TransactionForm />
+        <TransactionForm mode="edit" />
 
         {error && <Text style={styles.errorText}>{error}</Text>}
 

@@ -1,6 +1,6 @@
-import React from 'react';
-import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
-import { useRouter } from 'expo-router';
+import React, { useCallback } from 'react';
+import { BackHandler, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import BottomNav from './BottomNav';
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -10,66 +10,65 @@ export default function RecordSavedScreen() {
   const router = useRouter();
   const { savedId, reset } = useTransactionDraft();
 
+  // Remove the record screens (and this pop-up) from the back history
+  const clearFlow = () => {
+    reset();
+    if (router.canDismiss()) router.dismissAll();
+  };
+
+  const goDashboard = () => {
+    clearFlow();
+    router.replace('/dashboard');
+  };
+
+  const goLedger = () => {
+    clearFlow();
+    router.push('/ledger');
+  };
+
+  const goTransaction = () => {
+    const id = savedId ?? '';
+    clearFlow();
+    router.push({ pathname: '/transaction-details', params: { id } });
+  };
+
+  // Phone Back button on this pop-up goes to the dashboard
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        goDashboard();
+        return true;
+      });
+      return () => sub.remove();
+    }, []),
+  );
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.modalCard}>
-        {/* Close Button */}
-        <TouchableOpacity
-          style={styles.closeButton}
-          onPress={() => {
-            reset();
-            router.replace('/dashboard');
-          }}
-        >
+        <TouchableOpacity style={styles.closeButton} onPress={goDashboard}>
           <Ionicons name="close" size={22} color="#0b4f8c" />
         </TouchableOpacity>
 
-        {/* Success Icon */}
         <View style={styles.imageContainer}>
-          <Ionicons
-            name="checkmark-circle"
-            size={80}
-            color="#10b981"
-          />
+          <Ionicons name="checkmark-circle" size={80} color="#10b981" />
         </View>
 
-        {/* Text Details */}
         <Text style={styles.title}>Transaction saved!</Text>
-
         <Text style={styles.subtitle}>
-          Your transaction have been saved and added to your financial records
+          Your transaction has been saved and added to your financial records
         </Text>
 
-        {/* Action Buttons */}
-        <TouchableOpacity
-          style={styles.primaryButton}
-          onPress={() =>
-            router.push({
-              pathname: '/transaction-details',
-              params: { id: savedId ?? '' },
-            })
-          }
-        >
+        <TouchableOpacity style={styles.primaryButton} onPress={goTransaction}>
           <Text style={styles.primaryButtonText}>View Transaction</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.secondaryButton}
-          onPress={() => router.push('/ledger')}
-        >
+        <TouchableOpacity style={styles.secondaryButton} onPress={goLedger}>
           <Text style={styles.secondaryButtonText}>View Ledger</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.returnButton}
-          onPress={() => {
-            reset();
-            router.replace('/dashboard');
-          }}
-        >
-          <Text style={styles.returnButtonText}>
-            Return to dashboard
-          </Text>
+        <TouchableOpacity style={styles.returnButton} onPress={goDashboard}>
+          <Text style={styles.returnButtonText}>Return to dashboard</Text>
         </TouchableOpacity>
       </View>
 

@@ -17,9 +17,13 @@ import BottomNav from "./BottomNav";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { apiFetch } from "@/lib/api";
 import { formatNaira } from "@/features/transactions";
-import { getProfileImageUri, setProfileImageUri } from "@/lib/profile-image";
+import {
+  getBusinessImageUri,
+  setBusinessImageUri,
+} from "@/lib/profile-image";
 import { supabase } from "@/lib/supabase";
-import AnalyticsSection from '@/features/finance/AnalyticsSection';
+import AnalyticsSection from "@/features/finance/AnalyticsSection";
+
 type Profile = {
   total_recorded_sales: number;
   total_recorded_purchases: number;
@@ -40,21 +44,28 @@ type Business = {
 
 export default function FinanceScreen() {
   const router = useRouter();
+
   const [profile, setProfile] = useState<Profile | null>(null);
   const [business, setBusiness] = useState<Business | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [registeredSince, setRegisteredSince] = useState<string | null>(null);
+
   const [profileImageUri, setProfileImageUriState] = useState<string | null>(
-    null,
+    null
   );
+
+  // ==========================================
+  // LOAD FINANCIAL PROFILE
+  // ==========================================
 
   const load = useCallback(async () => {
     const [p, b] = await Promise.all([
       apiFetch<Profile>("/api/financial-profile"),
       apiFetch<Business[]>("/api/businesses"),
     ]);
+
     if (p.ok) {
       setProfile(p.data);
       setError(null);
@@ -62,66 +73,105 @@ export default function FinanceScreen() {
       setError(
         p.error === "network_error"
           ? "Can't reach the server. Pull down to try again."
-          : "Could not load your financial profile.",
+          : "Could not load your financial profile."
       );
     }
-    if (b.ok && b.data[0]) setBusiness(b.data[0]);
+
+    if (b.ok && b.data[0]) {
+      setBusiness(b.data[0]);
+    }
+
     setLoading(false);
   }, []);
 
+  // ==========================================
+  // LOAD SAVED PROFILE IMAGE
+  // ==========================================
+
   useEffect(() => {
     let active = true;
+
     (async () => {
-      const saved = await getProfileImageUri();
-      if (active) setProfileImageUriState(saved);
+      const saved = await getBusinessImageUri();
+
+      if (active) {
+        setProfileImageUriState(saved);
+      }
     })();
+
     return () => {
       active = false;
     };
   }, []);
 
+  // ==========================================
+  // REFRESH PROFILE WHEN SCREEN GETS FOCUS
+  // ==========================================
+
   useFocusEffect(
     useCallback(() => {
       (async () => {
         const { data } = await supabase.auth.getUser();
+
         if (data.user?.created_at) {
           setRegisteredSince(data.user.created_at);
         }
       })();
+
       load();
-    }, [load]),
+    }, [load])
   );
+
+  // ==========================================
+  // PULL TO REFRESH
+  // ==========================================
 
   const refresh = async () => {
     setRefreshing(true);
+
     await load();
+
     setRefreshing(false);
   };
 
+  // ==========================================
+  // UPLOAD PROFILE PHOTO
+  // ==========================================
+
   const handleUpload = useCallback(async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    const permission =
+      await ImagePicker.requestMediaLibraryPermissionsAsync();
 
     if (!permission.granted) {
       Alert.alert(
         "Permission required",
-        "Please allow access to your photos to continue.",
+        "Please allow access to your photos to continue."
       );
+
       return;
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ["images"],
       allowsEditing: true,
       aspect: [1, 1],
       quality: 0.8,
     });
 
-    if (result.canceled || !result.assets?.[0]?.uri) return;
+    if (result.canceled || !result.assets?.[0]?.uri) {
+      return;
+    }
 
     const uri = result.assets[0].uri;
-    await setProfileImageUri(uri);
+
+    await setBusinessImageUri(uri);
+
     setProfileImageUriState(uri);
   }, []);
+
+  // ==========================================
+  // BUSINESS PROFILE DETAILS
+  // ==========================================
 
   const initials =
     (business?.name ?? "")
@@ -135,9 +185,14 @@ export default function FinanceScreen() {
     .filter(Boolean)
     .join(" • ");
 
+  // ==========================================
+  // NET BALANCE
+  // ==========================================
+
   const net = profile
     ? profile.outstanding_receivables - profile.outstanding_payables
     : 0;
+
   const netText =
     net > 0
       ? `You are owed ${formatNaira(net)} more than you owe`
@@ -145,17 +200,35 @@ export default function FinanceScreen() {
         ? `You owe ${formatNaira(-net)} more than you are owed`
         : "What you owe and what you are owed are equal";
 
+  // ==========================================
+  // TRADING SINCE
+  // ==========================================
+
   const tradingSinceText = registeredSince
-    ? `Trading since ${new Date(registeredSince).toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      })}`
+    ? `Trading since ${new Date(registeredSince).toLocaleDateString(
+        "en-GB",
+        {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        }
+      )}`
     : "Trading since...";
 
+  // ==========================================
+  // VIEW LAST SIX MONTHS TRANSACTIONS
+  // ==========================================
+
   const handleViewSixMonthTransactions = () => {
-    router.push({ pathname: "/ledger", params: { filter: "last-6-months" } });
+    router.push({
+      pathname: "/ledger",
+      params: { filter: "last-6-months" },
+    });
   };
+
+  // ==========================================
+  // SCREEN UI
+  // ==========================================
 
   return (
     <SafeAreaView style={styles.container}>
@@ -163,48 +236,49 @@ export default function FinanceScreen() {
         contentContainerStyle={styles.scrollContainer}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refresh} />
-          
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={refresh}
+          />
         }
       >
+        {/* FINANCIAL PROFILE HEADER */}
+
         <View style={styles.headerContainer}>
           <Text style={styles.headerTitle}>Financial Profile</Text>
 
-          <View style={styles.headerButtons}>
+          <View style={styles.headerIcons}>
             <TouchableOpacity
-              style={styles.headerButton}
+              style={styles.iconBtn}
               activeOpacity={0.8}
               onPress={() => router.push("/export-financial")}
+              accessibilityLabel="Download financial profile"
+              accessibilityRole="button"
             >
-              <Ionicons name="download-outline" size={18} color="#ffffff" />
-              <Text style={styles.headerButtonText}>Download</Text>
+              <Ionicons
+                name="download-outline"
+                size={20}
+                color="#0b4f8c"
+              />
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.headerButton, styles.shareButton]}
+              style={[styles.iconBtn, styles.iconBtnFilled]}
               activeOpacity={0.8}
               onPress={() => router.push("/export-share")}
+              accessibilityLabel="Share financial profile"
+              accessibilityRole="button"
             >
-              <Ionicons name="share-social-outline" size={18} color="#ffffff" />
-              <Text style={styles.headerButtonText}>Share</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.uploadActionRow}>
-            <TouchableOpacity
-              style={styles.iconActionBtn}
-              activeOpacity={0.8}
-              onPress={handleUpload}
-              accessibilityLabel="Upload profile photo"
-            >
-              <Image
-                source={require("../../assets/images/upload-icon.png")}
-                style={styles.iconActionImage}
-                resizeMode="contain"
+              <Ionicons
+                name="open-outline"
+                size={20}
+                color="#ffffff"
               />
             </TouchableOpacity>
           </View>
         </View>
+
+        {/* LOADING INDICATOR */}
 
         {loading && (
           <ActivityIndicator
@@ -213,37 +287,52 @@ export default function FinanceScreen() {
             style={{ marginTop: 40 }}
           />
         )}
+
+        {/* ERROR MESSAGE */}
+
         {!loading && error && !profile && (
           <Text style={styles.errorText}>{error}</Text>
         )}
 
+        {/* FINANCIAL PROFILE CONTENT */}
+
         {profile && (
           <>
+            {/* BUSINESS PROFILE CARD */}
+
             <View style={styles.profileCard}>
               <View style={styles.profileTopRow}>
-                <View style={styles.avatarBox}>
+                <TouchableOpacity
+                  style={styles.avatarBox}
+                  onPress={handleUpload}
+                  activeOpacity={0.8}
+                  accessibilityLabel="Change profile photo"
+                  accessibilityRole="button"
+                >
                   {profileImageUri ? (
-                    <>
-                      <Image
-                        source={{ uri: profileImageUri }}
-                        style={styles.avatarImage}
-                      />
-                      <View style={styles.avatarInitialsOverlay}>
-                        <Text style={styles.avatarText}>{initials}</Text>
-                      </View>
-                    </>
+                    <Image
+                      source={{ uri: profileImageUri }}
+                      style={styles.avatarImage}
+                    />
                   ) : (
                     <Text style={styles.avatarText}>{initials}</Text>
                   )}
-                </View>
+                </TouchableOpacity>
 
                 <View style={{ flex: 1, marginLeft: 14 }}>
                   <Text style={styles.businessName}>
                     {business?.name ?? "My Business"}
                   </Text>
-                  {!!sub && <Text style={styles.businessSub}>{sub}</Text>}
+
+                  {!!sub && (
+                    <Text style={styles.businessSub}>
+                      {sub}
+                    </Text>
+                  )}
                 </View>
               </View>
+
+              {/* TRADING SINCE */}
 
               <View style={styles.profileInfoRow}>
                 <Ionicons
@@ -252,8 +341,13 @@ export default function FinanceScreen() {
                   color="#6b7280"
                   style={{ marginRight: 8 }}
                 />
-                <Text style={styles.profileInfoText}>{tradingSinceText}</Text>
+
+                <Text style={styles.profileInfoText}>
+                  {tradingSinceText}
+                </Text>
               </View>
+
+              {/* TOTAL TRANSACTIONS */}
 
               <View style={styles.profileInfoRow}>
                 <Ionicons
@@ -262,11 +356,17 @@ export default function FinanceScreen() {
                   color="#6b7280"
                   style={{ marginRight: 8 }}
                 />
+
                 <Text style={styles.profileInfoText}>
                   {profile.transaction_count}{" "}
-                  {profile.transaction_count === 1 ? "transaction" : "transactions"} in total
+                  {profile.transaction_count === 1
+                    ? "transaction"
+                    : "transactions"}{" "}
+                  in total
                 </Text>
               </View>
+
+              {/* LAST SIX MONTHS */}
 
               <TouchableOpacity
                 style={styles.profileInfoRow}
@@ -279,31 +379,57 @@ export default function FinanceScreen() {
                   color="#6b7280"
                   style={{ marginRight: 8 }}
                 />
-                <Text style={[styles.profileInfoText, styles.clickableText]}>
+
+                <Text
+                  style={[
+                    styles.profileInfoText,
+                    styles.clickableText,
+                  ]}
+                >
                   Last 6 months
                 </Text>
               </TouchableOpacity>
             </View>
 
+            {/* OPEN BALANCES */}
 
+            <Text style={styles.sectionHeader}>
+              Open Balances
+            </Text>
 
-            <Text style={styles.sectionHeader}>Open Balances</Text>
-            <Text style={styles.sectionSub}>Receivables and Payables</Text>
+            <Text style={styles.sectionSub}>
+              Receivables and Payables
+            </Text>
 
             <View style={styles.balancesCard}>
+              {/* RECEIVABLES */}
+
               <View style={styles.balanceRow}>
-                <Text style={styles.balanceLabel}>Receivables</Text>
+                <Text style={styles.balanceLabel}>
+                  Receivables
+                </Text>
+
                 <Text style={styles.balanceValue}>
                   {formatNaira(profile.outstanding_receivables)}
                 </Text>
               </View>
+
               <View style={styles.divider} />
+
+              {/* PAYABLES */}
+
               <View style={styles.balanceRow}>
-                <Text style={styles.balanceLabel}>Payables</Text>
+                <Text style={styles.balanceLabel}>
+                  Payables
+                </Text>
+
                 <Text style={styles.balanceValue}>
                   {formatNaira(profile.outstanding_payables)}
                 </Text>
               </View>
+
+              {/* NET BALANCE INFORMATION */}
+
               <View style={styles.netInfoBox}>
                 <Ionicons
                   name="information-circle-outline"
@@ -311,50 +437,66 @@ export default function FinanceScreen() {
                   color="#0f766e"
                   style={{ marginRight: 6 }}
                 />
-                <Text style={styles.netInfoText}>{netText}</Text>
+
+                <Text style={styles.netInfoText}>
+                  {netText}
+                </Text>
               </View>
             </View>
           </>
         )}
+
+        {/* ANALYTICS */}
+
         <AnalyticsSection />
       </ScrollView>
+
+      {/* BOTTOM NAVIGATION */}
 
       <BottomNav />
     </SafeAreaView>
   );
 }
 
+// ==========================================
+// STYLES
+// ==========================================
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#f8f9fa" },
-  scrollContainer: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 90 },
-  headerContainer: { marginBottom: 14 },
+  container: {
+    flex: 1,
+    backgroundColor: "#f8f9fa",
+  },
+
+  scrollContainer: {
+    paddingHorizontal: 18,
+    paddingTop: 14,
+    paddingBottom: 90,
+  },
+
+  // HEADER
+
+  headerContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 14,
+  },
+
   headerTitle: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: "800",
     color: "#0b4f8c",
-    marginBottom: 12,
   },
-  headerButtons: {
+
+  headerIcons: {
     flexDirection: "row",
-    gap: 12,
-    marginBottom: 8,
+    gap: 10,
   },
-  headerButton: {
-    flex: 1,
-    flexDirection: "row",
-    backgroundColor: "#0b4f8c",
-    height: 46,
-    borderRadius: 23,
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 6,
-  },
-  shareButton: { backgroundColor: "#0d9488" },
-  headerButtonText: { color: "#ffffff", fontSize: 14, fontWeight: "700" },
-  uploadActionRow: { alignItems: "flex-end" },
-  iconActionBtn: {
-    width: 38,
-    height: 38,
+
+  iconBtn: {
+    width: 40,
+    height: 40,
     borderRadius: 12,
     backgroundColor: "#ffffff",
     justifyContent: "center",
@@ -362,7 +504,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#dbe2ea",
   },
-  iconActionImage: { width: 22, height: 22 },
+
+  iconBtnFilled: {
+    backgroundColor: "#0b4f8c",
+    borderColor: "#0b4f8c",
+  },
+
+  // PROFILE CARD
+
   profileCard: {
     backgroundColor: "#ffffff",
     borderRadius: 18,
@@ -371,16 +520,23 @@ const styles = StyleSheet.create({
     borderColor: "#e5e7eb",
     marginBottom: 16,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
     shadowOpacity: 0.04,
     shadowRadius: 6,
     elevation: 2,
   },
+
   profileTopRow: {
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 12,
   },
+
+  // AVATAR
+
   avatarBox: {
     width: 52,
     height: 52,
@@ -391,36 +547,67 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     position: "relative",
   },
-  avatarImage: { width: 52, height: 52, borderRadius: 16 },
-  avatarInitialsOverlay: {
-    position: "absolute",
-    inset: 0,
-    backgroundColor: "rgba(15, 23, 42, 0.2)",
-    justifyContent: "center",
-    alignItems: "center",
+
+  avatarImage: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
   },
-  avatarText: { fontSize: 20, fontWeight: "800", color: "#c2410c" },
+
+  avatarText: {
+    fontSize: 20,
+    fontWeight: "800",
+    color: "#c2410c",
+  },
+
+  // BUSINESS DETAILS
+
   businessName: {
     fontSize: 18,
     fontWeight: "800",
     color: "#1f2937",
     marginBottom: 2,
   },
-  businessSub: { fontSize: 13, color: "#6b7280" },
+
+  businessSub: {
+    fontSize: 13,
+    color: "#6b7280",
+  },
+
   profileInfoRow: {
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 6,
   },
-  profileInfoText: { fontSize: 13, color: "#4b5563", fontWeight: "500" },
-  clickableText: { color: "#0b4f8c", fontWeight: "700" },
+
+  profileInfoText: {
+    fontSize: 13,
+    color: "#4b5563",
+    fontWeight: "500",
+  },
+
+  clickableText: {
+    color: "#0b4f8c",
+    fontWeight: "700",
+  },
+
+  // SECTION HEADINGS
+
   sectionHeader: {
     fontSize: 16,
     fontWeight: "800",
     color: "#0b4f8c",
     marginBottom: 8,
   },
-  sectionSub: { fontSize: 12, color: "#6b7280", marginBottom: 10 },
+
+  sectionSub: {
+    fontSize: 12,
+    color: "#6b7280",
+    marginBottom: 10,
+  },
+
+  // BALANCES CARD
+
   balancesCard: {
     backgroundColor: "#ffffff",
     borderRadius: 18,
@@ -429,15 +616,33 @@ const styles = StyleSheet.create({
     borderColor: "#e5e7eb",
     marginBottom: 20,
   },
+
   balanceRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     paddingVertical: 8,
   },
-  balanceLabel: { fontSize: 14, color: "#4b5563", fontWeight: "600" },
-  balanceValue: { fontSize: 16, fontWeight: "800", color: "#0b4f8c" },
-  divider: { height: 1, backgroundColor: "#f3f4f6" },
+
+  balanceLabel: {
+    fontSize: 14,
+    color: "#4b5563",
+    fontWeight: "600",
+  },
+
+  balanceValue: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#0b4f8c",
+  },
+
+  divider: {
+    height: 1,
+    backgroundColor: "#f3f4f6",
+  },
+
+  // NET BALANCE INFORMATION
+
   netInfoBox: {
     flexDirection: "row",
     alignItems: "center",
@@ -446,7 +651,15 @@ const styles = StyleSheet.create({
     padding: 12,
     marginTop: 12,
   },
-  netInfoText: { fontSize: 12, fontWeight: "700", color: "#0f766e" },
+
+  netInfoText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#0f766e",
+  },
+
+  // ERROR MESSAGE
+
   errorText: {
     color: "#dc2626",
     fontSize: 13,

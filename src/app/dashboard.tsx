@@ -39,21 +39,21 @@ type CardDef = {
 
 const CARD_ROWS: CardDef[][] = [
   [
-    {
+        {
       key: "total_sales",
       label: "Total Sales",
       note: "All time",
       icon: "bar-chart-outline",
-      color: "#0b4f8c",
-      bg: "#e0f2fe",
+      color: "#10b981",
+      bg: "#d1fae5",
     },
     {
       key: "total_purchases",
       label: "Purchases",
       note: "All time",
       icon: "bag-handle-outline",
-      color: "#ef4444",
-      bg: "#fee2e2",
+      color: "#cc5500",
+      bg: "#ffedd5",
     },
   ],
   [
@@ -70,8 +70,8 @@ const CARD_ROWS: CardDef[][] = [
       label: "Est. gross profit",
       note: "Sales minus purchases",
       icon: "trending-up-outline",
-      color: "#10b981",
-      bg: "#d1fae5",
+      color: "#0b4f8c",
+      bg: "#e0f2fe",
     },
   ],
   [

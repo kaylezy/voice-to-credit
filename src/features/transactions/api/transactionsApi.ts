@@ -67,7 +67,7 @@ function parseQuantity(input: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-export function validateDraft(draft: TxDraft): string | null {
+export function validateDraft(draft: TxDraft, mode: "create" | "edit" = "create"): string | null {
   if (!draft.product.trim()) return "Enter what was sold, bought or paid for.";
   if (parseAmount(draft.amount) === null) return "Enter an amount greater than 0.";
   if (draft.quantity.trim() && parseQuantity(draft.quantity) === null) {
@@ -82,6 +82,14 @@ export function validateDraft(draft: TxDraft): string | null {
     }
     if (draft.dueDate.trim() && parseDateInput(draft.dueDate) === undefined) {
       return "Due date must look like 30/11/2026.";
+    }
+    if (mode === "create" && draft.status === "partially_paid") {
+      const paid = parseAmount(draft.amountPaid);
+      const total = parseAmount(draft.amount);
+      if (paid === null) return "Enter how much has been paid so far.";
+      if (total !== null && paid >= total) {
+        return "Amount paid must be less than the total. Choose Paid if it is fully settled.";
+      }
     }
   }
   return null;
@@ -163,9 +171,10 @@ async function resolveParty(
 
 // Turns the draft into the body the API expects (shared by create and update)
 async function buildPayload(
-  draft: TxDraft
+  draft: TxDraft,
+  mode: "create" | "edit" = "create"
 ): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; message: string }> {
-  const problem = validateDraft(draft);
+  const problem = validateDraft(draft, mode);
   if (problem) return { ok: false, message: problem };
 
   const amount = parseAmount(draft.amount)!;
@@ -195,6 +204,9 @@ async function buildPayload(
       ...(draft.notes.trim() ? { notes: draft.notes.trim() } : {}),
       ...(dueDate ? { due_date: dueDate } : {}),
       ...links,
+      ...(mode === "create" && isDebt(draft.type) && draft.status === "partially_paid"
+        ? { amount_paid: parseAmount(draft.amountPaid)! }
+        : {}),
     },
   };
 }
@@ -236,7 +248,7 @@ export async function updateTransaction(
   id: string,
   draft: TxDraft
 ): Promise<{ ok: true } | { ok: false; message: string }> {
-  const built = await buildPayload(draft);
+  const built = await buildPayload(draft, "edit");
   if (!built.ok) return { ok: false, message: built.message };
 
   const res = await apiFetch(`/api/transactions/${id}`, { method: "PATCH", body: built.body });
@@ -302,6 +314,7 @@ export function draftFromTransaction(tx: Transaction, partyName: string | null):
     party: partyName ?? "",
     status: tx.payment_status,
     dueDate: tx.due_date ?? "",
+    amountPaid: "",
     notes: tx.notes ?? "",
     inputMethod: tx.input_method === "voice" ? "voice" : "manual",
     confidence: null,

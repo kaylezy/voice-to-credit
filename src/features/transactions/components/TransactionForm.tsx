@@ -2,6 +2,7 @@ import React from "react";
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { isDebt, useTransactionDraft, type PayStatus, type TxType } from "../hooks/useTransactionDraft";
+import DateField from "@/components/DateField";
 
 const TYPES: { value: TxType; label: string }[] = [
   { value: "sale", label: "Sale" },
@@ -44,9 +45,22 @@ function Pills<T extends string>({
   );
 }
 
-export function TransactionForm() {
+export function TransactionForm({ mode = "create" }: { mode?: "create" | "edit" }) {
   const { draft, update } = useTransactionDraft();
   const debt = isDebt(draft.type);
+
+  const toNum = (s: string) => {
+    const n = parseFloat(s.replace(/[^0-9.]/g, ""));
+    return Number.isFinite(n) ? n : null;
+  };
+  const total = toNum(draft.amount);
+  const paidNow = toNum(draft.amountPaid);
+  const balanceText =
+    total !== null && paidNow !== null
+      ? paidNow >= total
+        ? "Amount paid must be less than the total."
+        : `Balance remaining: ₦${(total - paidNow).toLocaleString("en-US", { maximumFractionDigits: 2 })}`
+      : "";
 
   return (
     <View style={styles.formCard}>
@@ -60,6 +74,7 @@ export function TransactionForm() {
               type,
               // Debts start as unpaid; everything else starts as paid
               status: type === "receivable" || type === "payable" ? "unpaid" : "paid",
+              amountPaid: "",
             })
           }
         />
@@ -118,16 +133,13 @@ export function TransactionForm() {
 
       <View style={styles.inputGroup}>
         <Text style={styles.label}>Date</Text>
-        <View style={styles.dropdown}>
-          <TextInput
-            style={styles.inputFlex}
-            value={draft.date}
-            onChangeText={(date) => update({ date })}
-            placeholder="Today or 12/03/2026"
-            placeholderTextColor="#9ca3af"
-          />
-          <Ionicons name="calendar-outline" size={18} color="#6b7280" />
-        </View>
+        <DateField
+          value={draft.date}
+          onChange={(date) => update({ date })}
+          placeholder="Today"
+          allowToday
+          maximumDate={new Date()}
+        />
       </View>
 
       {draft.type !== "expense" && (
@@ -148,22 +160,46 @@ export function TransactionForm() {
 
       <View style={styles.inputGroup}>
         <Text style={styles.label}>Payment status</Text>
-        <Pills options={STATUSES} value={draft.status} onChange={(status) => update({ status })} />
+        <Pills
+          options={STATUSES}
+          value={draft.status}
+          onChange={(status) =>
+            update({ status, ...(status !== "partially_paid" ? { amountPaid: "" } : {}) })
+          }
+        />
       </View>
+
+      {debt && draft.status === "partially_paid" && mode === "create" && (
+        <View style={styles.inputGroup}>
+          <Text style={styles.label}>
+            Amount paid so far (₦) <Text style={styles.star}>*</Text>
+          </Text>
+          <TextInput
+            style={styles.input}
+            value={draft.amountPaid}
+            onChangeText={(amountPaid) => update({ amountPaid })}
+            keyboardType="numeric"
+            placeholder="e.g. 20000"
+            placeholderTextColor="#9ca3af"
+          />
+          {!!balanceText && <Text style={styles.balanceText}>{balanceText}</Text>}
+        </View>
+      )}
+
+      {debt && mode === "edit" && (
+        <Text style={styles.hint}>To record a payment, open the transaction details screen.</Text>
+      )}
 
       {debt && (
         <View style={styles.inputGroup}>
           <Text style={styles.label}>Due date (optional)</Text>
-          <View style={styles.dropdown}>
-            <TextInput
-              style={styles.inputFlex}
-              value={draft.dueDate}
-              onChangeText={(dueDate) => update({ dueDate })}
-              placeholder="30/11/2026"
-              placeholderTextColor="#9ca3af"
-            />
-            <Ionicons name="calendar-outline" size={18} color="#6b7280" />
-          </View>
+          <DateField
+            value={draft.dueDate}
+            onChange={(dueDate) => update({ dueDate })}
+            placeholder="Select due date"
+            optional
+            minimumDate={new Date()}
+          />
         </View>
       )}
 
@@ -189,13 +225,15 @@ const styles = StyleSheet.create({
   label: { fontSize: 12, fontWeight: "600", color: "#374151", marginBottom: 6 },
   star: { color: "#ef4444" },
   input: { backgroundColor: "#ffffff", borderWidth: 1, borderColor: "#e5e7eb", borderRadius: 12, height: 46, paddingHorizontal: 16, fontSize: 14, color: "#1f2937" },
-  inputFlex: { flex: 1, fontSize: 14, color: "#1f2937" },
+  // inputFlex: { flex: 1, fontSize: 14, color: "#1f2937" },
   rowInputs: { flexDirection: "row" },
-  dropdown: { flexDirection: "row", alignItems: "center", backgroundColor: "#ffffff", borderWidth: 1, borderColor: "#e5e7eb", borderRadius: 12, height: 46, paddingHorizontal: 16 },
+  // dropdown: { flexDirection: "row", alignItems: "center", backgroundColor: "#ffffff", borderWidth: 1, borderColor: "#e5e7eb", borderRadius: 12, height: 46, paddingHorizontal: 16 },
   pillsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   pill: { paddingHorizontal: 14, height: 38, borderRadius: 10, borderWidth: 1, borderColor: "#d1d5db", backgroundColor: "#ffffff", justifyContent: "center", alignItems: "center" },
   pillSelected: { backgroundColor: "#0b4f8c", borderColor: "#0b4f8c" },
   pillText: { fontSize: 13, fontWeight: "600", color: "#4b5563" },
   pillTextSelected: { color: "#ffffff" },
   textArea: { backgroundColor: "#ffffff", borderWidth: 1, borderColor: "#e5e7eb", borderRadius: 12, height: 90, paddingHorizontal: 16, paddingTop: 12, fontSize: 14, color: "#1f2937", textAlignVertical: "top" },
+  balanceText: { fontSize: 12, fontWeight: "700", color: "#0f766e", marginTop: 6 },
+  hint: { fontSize: 12, color: "#6b7280", marginBottom: 14 },
 });

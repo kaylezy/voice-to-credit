@@ -31,6 +31,7 @@ export default function RecordReviewScreen() {
   };
 
   const amount = parseAmount(draft.amount);
+  const paid = parseAmount(draft.amountPaid);
   const quantity = `${draft.quantity} ${draft.unit}`.trim();
   const lowConfidence = draft.inputMethod === 'voice' && draft.confidence !== null && draft.confidence < 0.7;
 
@@ -75,6 +76,16 @@ export default function RecordReviewScreen() {
             <Row icon="person-outline" label="Customer/Supplier" value={draft.party || 'Nil'} />
           )}
           <Row icon="card-outline" label="Payment Status" value={statusLabel(draft.status)} />
+          {isDebt(draft.type) && draft.status === 'partially_paid' && (
+            <>
+              <Row icon="cash-outline" label="Amount Paid" value={paid !== null ? formatNaira(paid) : 'Nil'} />
+              <Row
+                icon="hourglass-outline"
+                label="Balance Remaining"
+                value={amount !== null && paid !== null ? formatNaira(Math.max(0, amount - paid)) : 'Nil'}
+              />
+            </>
+          )}
           {isDebt(draft.type) && <Row icon="alarm-outline" label="Due Date" value={draft.dueDate || 'Not set'} />}
           <Row icon="document-text-outline" label="Notes" value={draft.notes || 'Nil'} />
         </View>
@@ -140,7 +151,7 @@ const styles = StyleSheet.create({
   editButtonText: { color: '#ffffff', fontSize: 15, fontWeight: '700' },
   cancelButton: { alignItems: 'center', paddingVertical: 6 },
   cancelButtonText: { color: '#0b4f8c', fontSize: 15, fontWeight: '700' },
-    errorText: { color: '#dc2626', fontSize: 13, textAlign: 'center', marginBottom: 10 },
+  errorText: { color: '#dc2626', fontSize: 13, textAlign: 'center', marginBottom: 10 },
   warnBox: { flexDirection: 'row', gap: 8, backgroundColor: '#fef3c7', borderRadius: 12, padding: 12, marginBottom: 12 },
   warnText: { flex: 1, fontSize: 12, color: '#92400e' },
 });
