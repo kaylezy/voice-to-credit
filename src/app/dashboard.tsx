@@ -19,7 +19,6 @@ import BottomNav from "./BottomNav";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useDashboard, type DashboardData } from "@/features/dashboard";
 import { getProfileImageUri } from "@/lib/profile-image";
-import { useOfflineSync } from '@/features/transactions/useOfflineSync';
 
 const naira = (n: number) =>
   `₦${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
@@ -68,7 +67,7 @@ const CARD_ROWS: CardDef[][] = [
     },
     {
       key: "estimated_gross_profit",
-      label: "Sales minus purchases",
+      label: "Est. Gross Profit",
       note: "Sales minus purchases",
       icon: "trending-up-outline",
       color: "#0b4f8c",
@@ -97,7 +96,6 @@ const CARD_ROWS: CardDef[][] = [
 
 export default function DashboardScreen() {
   const router = useRouter();
-  const pending = useOfflineSync();
   const { data, name, loading, refreshing, error, refresh } = useDashboard();
   const [profileImageUri, setProfileImageUriState] = useState<string | null>(
     null,
@@ -168,12 +166,6 @@ export default function DashboardScreen() {
             )}
           </View>
         </View>
-
-        {pending > 0 && (
-          <Text style={{ color: '#92400e', fontSize: 12, fontWeight: '600', marginBottom: 8 }}>
-            {pending} transaction{pending === 1 ? '' : 's'} waiting to sync
-          </Text>
-        )}
 
         {loading && (
           <ActivityIndicator

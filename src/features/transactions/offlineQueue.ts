@@ -2,10 +2,21 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
+const LAST_USER_KEY = "offline_last_user_id";
+
 export async function getCurrentUserId(): Promise<string | null> {
   try {
     const { data } = await supabase.auth.getSession();
-    return data.session?.user.id ?? null;
+    const id = data.session?.user.id ?? null;
+    if (id) {
+      AsyncStorage.setItem(LAST_USER_KEY, id).catch(() => {});
+      return id;
+    }
+  } catch {
+    // fall through to the saved id
+  }
+  try {
+    return await AsyncStorage.getItem(LAST_USER_KEY);
   } catch {
     return null;
   }

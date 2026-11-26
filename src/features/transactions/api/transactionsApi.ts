@@ -1,7 +1,6 @@
 import { apiFetch, type ApiResult } from "@/lib/api";
 import { isDebt, type PayStatus, type TxDraft, type TxType } from "../hooks/useTransactionDraft";
 import { File } from "expo-file-system";
-import { enqueueTransaction, getCurrentUserId, type QueuedTx, type SendResult } from "@/features/transactions/offlineQueue";
 
 type Failure = Extract<ApiResult<unknown>, { ok: false }>;
 
@@ -244,43 +243,25 @@ export type SaveResult =
   | { ok: true; id: string; queued?: boolean }
   | { ok: false; code?: string; message: string };
 
-async function queueIt(
-  body: Record<string, unknown>,
-  key: string,
-  party?: { kind: "customers" | "suppliers"; name: string }
-): Promise<SaveResult> {
-  const userId = await getCurrentUserId();
-  if (!userId) return { ok: false, message: "Can't reach the server. Check your connection and try again." };
-  await enqueueTransaction({ key, userId, body, party, createdAt: new Date().toISOString() });
-  return { ok: true, id: "", queued: true };
-}
-
 export async function saveTransaction(
   draft: TxDraft,
   idempotencyKey: string,
   allowDuplicate = false
 ): Promise<SaveResult> {
-  let built = await buildPayload(draft);
-  // Customer/supplier lookup failed because of the network: build it again with the name deferred
-  if (!built.ok && built.network) built = await buildPayload(draft, "create", true);
+  const built = await buildPayload(draft);
   if (!built.ok) return { ok: false, message: built.message };
-
-  const body = {
-    ...built.body,
-    input_method: draft.inputMethod,
-    ...(allowDuplicate ? { allow_duplicate: true } : {}),
-  };
-
-  if (built.party) return queueIt(body, idempotencyKey, built.party);
 
   const res = await apiFetch<{ id: string }>("/api/transactions", {
     method: "POST",
     idempotencyKey,
-    body,
+    body: {
+      ...built.body,
+      input_method: draft.inputMethod,
+      ...(allowDuplicate ? { allow_duplicate: true } : {}),
+    },
   });
 
   if (!res.ok) {
-    if (res.error === "network_error") return queueIt(body, idempotencyKey);
     if (res.error === "duplicate_transaction") {
       return {
         ok: false,
@@ -436,17 +417,4 @@ export async function addPayment(
     return { ok: false, message: describe(res) };
   }
   return { ok: true };
-}
-
-// Used by the offline queue to upload one stored transaction
-export async function sendQueued(item: QueuedTx): Promise<SendResult> {
-  const body = { ...item.body };
-  if (item.party) {
-    const p = await resolveParty(item.party.kind, item.party.name);
-    if (!p.ok) return { ok: false, network: true }; // try again later
-    body[item.party.kind === "customers" ? "customer_id" : "supplier_id"] = p.id;
-  }
-  const res = await apiFetch("/api/transactions", { method: "POST", idempotencyKey: item.key, body });
-  if (res.ok || res.error === "duplicate_transaction") return { ok: true };
-  return { ok: false, network: res.error === "network_error", status: res.status };
 }
