@@ -17,7 +17,7 @@ export default function ManualReviewScreen() {
         <Text style={styles.headerTitle}>Record Transaction</Text>
 
         <Text style={styles.sectionTitle}>Review Transaction</Text>
-        <Text style={styles.sectionSubtitle}>Confirm the details before saving[cite: 44]</Text>
+        <Text style={styles.sectionSubtitle}>Confirm the details before saving</Text>
 
         {/* Review Card */}
         <View style={styles.card}>
@@ -95,7 +95,7 @@ export default function ManualReviewScreen() {
 
         <View style={styles.noticeRow}>
           <Ionicons name="information-circle-outline" size={14} color="#6b7280" />
-          <Text style={styles.noticeText}>Nothing is saved until you confirm[cite: 44]</Text>
+          <Text style={styles.noticeText}>Nothing is saved until you confirm</Text>
         </View>
 
         {/* Action Buttons */}

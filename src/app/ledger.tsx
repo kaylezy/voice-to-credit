@@ -5,7 +5,7 @@ import {
   View,
   TextInput,
   TouchableOpacity,
-  ScrollView,
+  FlatList,
   Modal,
   RefreshControl,
   ActivityIndicator,
@@ -21,9 +21,9 @@ import {
   lagosDate,
   statusLabel,
   typeLabel,
-  useTransactions,
   type TxType,
 } from "@/features/transactions";
+import { useLedger, type LedgerFilters } from "@/features/transactions/hooks/useLedger";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -56,8 +56,8 @@ type DateFilter = (typeof DATE_FILTERS)[number];
 export default function LedgerScreen() {
   const router = useRouter();
   const { filter } = useLocalSearchParams<{ filter?: string }>();
-  const { items, loading, refreshing, error, refresh } = useTransactions();
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [typeFilter, setTypeFilter] = useState<TxType | "all">("all");
   const [dateFilter, setDateFilter] = useState<DateFilter>("All time");
@@ -68,35 +68,35 @@ export default function LedgerScreen() {
     }
   }, [filter]);
 
-  const visible = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+  // Wait until the user stops typing before searching the server
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQ(searchQuery.trim()), 400);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
+
+  const filters = useMemo<LedgerFilters>(() => {
+    const f: LedgerFilters = {};
     const today = lagosDate();
-    const weekStart = lagosDate(-6);
-    const monthPrefix = today.slice(0, 7);
-    const sixMonthsAgo = new Date();
-    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-    const sixMonthsStart = sixMonthsAgo.toISOString().slice(0, 10);
+    if (typeFilter !== "all") f.type = typeFilter;
+    if (dateFilter === "Today") {
+      f.from = today;
+      f.to = today;
+    }
+    if (dateFilter === "This week") f.from = lagosDate(-6);
+    if (dateFilter === "This month") f.from = `${today.slice(0, 7)}-01`;
+    if (dateFilter === "Last 6 months") {
+      const d = new Date();
+      d.setMonth(d.getMonth() - 6);
+      f.from = d.toISOString().slice(0, 10);
+    }
+    if (debouncedQ) f.q = debouncedQ;
+    return f;
+  }, [typeFilter, dateFilter, debouncedQ]);
 
-    return items.filter((t) => {
-      if (typeFilter !== "all" && t.type !== typeFilter) return false;
+  const hasActiveFilters = Object.keys(filters).length > 0;
 
-      const d = t.transaction_date.slice(0, 10);
-      if (dateFilter === "Today" && d !== today) return false;
-      if (dateFilter === "This week" && d < weekStart) return false;
-      if (dateFilter === "This month" && !d.startsWith(monthPrefix))
-        return false;
-      if (dateFilter === "Last 6 months" && d < sixMonthsStart) return false;
-
-      if (q) {
-        const hay = [t.product_name, t.description, t.notes, t.type]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [items, searchQuery, typeFilter, dateFilter]);
+  const { items, loading, loadingMore, refreshing, error, refresh, loadMore } =
+    useLedger(filters);
 
   const resetFilters = () => {
     setTypeFilter("all");
@@ -134,43 +134,53 @@ export default function LedgerScreen() {
         </View>
       </View>
 
-      <ScrollView
+      <FlatList
+        data={items}
+        keyExtractor={(item) => item.id}
         contentContainerStyle={styles.scrollContainer}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={refresh} />
         }
-      >
-        <Text style={styles.sectionTitle}>Recent Transactions</Text>
-
-        {loading && (
-          <ActivityIndicator
-            size="large"
-            color="#0b4f8c"
-            style={{ marginTop: 30 }}
-          />
-        )}
-
-        {!loading && error && items.length === 0 && (
-          <Text style={styles.errorText}>{error}</Text>
-        )}
-
-        {!loading && !error && visible.length === 0 && (
-          <Text style={styles.emptyText}>
-            {items.length === 0
-              ? "No transactions yet. Record your first one!"
-              : "No transactions match your search or filters."}
-          </Text>
-        )}
-
-        {visible.map((item) => {
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.4}
+        ListHeaderComponent={
+          <Text style={styles.sectionTitle}>Recent Transactions</Text>
+        }
+        ListEmptyComponent={
+          loading ? (
+            <ActivityIndicator
+              size="large"
+              color="#0b4f8c"
+              style={{ marginTop: 30 }}
+            />
+          ) : error ? (
+            <Text style={styles.errorText}>{error}</Text>
+          ) : (
+            <Text style={styles.emptyText}>
+              {hasActiveFilters
+                ? "No transactions match your search or filters."
+                : "No transactions yet. Record your first one!"}
+            </Text>
+          )
+        }
+                ListFooterComponent={
+          loadingMore ? (
+            <ActivityIndicator
+              size="small"
+              color="#0b4f8c"
+              style={{ marginVertical: 16 }}
+            />
+          ) : undefined
+        }
+        renderItem={({ item }) => {
           const style = TYPE_STYLE[item.type];
           const detail =
             `${item.quantity ?? ""} ${item.unit ?? ""}`.trim() || "—";
           const paid = item.payment_status === "paid";
           return (
             <TouchableOpacity
-              key={item.id}
               style={styles.transactionCard}
               onPress={() =>
                 router.push({
@@ -226,8 +236,8 @@ export default function LedgerScreen() {
               </View>
             </TouchableOpacity>
           );
-        })}
-      </ScrollView>
+        }}
+      />
 
       {/* Filter Modal */}
       <Modal visible={showFilterModal} transparent animationType="slide">

@@ -21,13 +21,13 @@ export default function SettingsLanguageScreen() {
           <Ionicons name="lock-closed-outline" size={20} color="#0d9488" style={{ marginRight: 10 }} />
           <View style={{ flex: 1 }}>
             <Text style={styles.bannerTitle}>Choose the language that feels natural</Text>
-            <Text style={styles.bannerSub}>This helps the AI feature understand what is being said and transcribes it correctly[cite: 70].</Text>
+            <Text style={styles.bannerSub}>This helps the AI feature understand what is being said and transcribes it correctly.</Text>
           </View>
         </View>
 
         {[
-          { title: 'English', sub: 'Record your transactions in English[cite: 70]' },
-          { title: 'Nigerian Pidgin', sub: 'Record your transactions in simple Pidgin[cite: 70]' },
+          { title: 'English', sub: 'Record your transactions in English' },
+          { title: 'Nigerian Pidgin', sub: 'Record your transactions in simple Pidgin' },
         ].map((item) => {
           const isSelected = selectedLang === item.title;
           return (
@@ -51,7 +51,7 @@ export default function SettingsLanguageScreen() {
 
         <View style={styles.noticeRow}>
           <Ionicons name="information-circle-outline" size={14} color="#6b7280" />
-          <Text style={styles.noticeText}>Make sure to speak naturally in your selected language. You will always review the extracted details before anything is saved[cite: 70].</Text>
+          <Text style={styles.noticeText}>Make sure to speak naturally in your selected language. You will always review the extracted details before anything is saved.</Text>
         </View>
 
         <TouchableOpacity style={styles.saveBtn} onPress={() => router.push('../profile-saved')}>

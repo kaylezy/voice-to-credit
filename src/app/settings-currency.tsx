@@ -21,7 +21,7 @@ export default function SettingsCurrencyScreen() {
           <Ionicons name="lock-closed-outline" size={20} color="#0d9488" style={{ marginRight: 10 }} />
           <View style={{ flex: 1 }}>
             <Text style={styles.bannerTitle}>Choose your preferred business currency</Text>
-            <Text style={styles.bannerSub}>The chosen currency will reflect on new transactions, reports and exports[cite: 69].</Text>
+            <Text style={styles.bannerSub}>The chosen currency will reflect on new transactions, reports and exports.</Text>
           </View>
         </View>
 
@@ -59,7 +59,7 @@ export default function SettingsCurrencyScreen() {
 
         <View style={styles.noticeRow}>
           <Ionicons name="information-circle-outline" size={16} color="#d97706" style={{ marginRight: 6 }} />
-          <Text style={styles.noticeText}>Existing transaction amounts won’t be converted. Only records created after this change will use the new currency[cite: 69].</Text>
+          <Text style={styles.noticeText}>Existing transaction amounts won’t be converted. Only records created after this change will use the new currency.</Text>
         </View>
 
         <TouchableOpacity style={styles.saveBtn} onPress={() => router.push('../profile-saved')}>

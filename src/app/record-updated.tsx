@@ -28,7 +28,7 @@ export default function RecordUpdatedScreen() {
         {/* Text Details */}
         <Text style={styles.title}>Transaction updated!</Text>
         <Text style={styles.subtitle}>
-          Your transaction details have been updated successfully[cite: 42]
+          Your transaction details have been updated successfully
         </Text>
 
         {/* Action Buttons */}

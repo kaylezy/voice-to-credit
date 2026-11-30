@@ -23,7 +23,7 @@ export default function Settings2FAScreen() {
           <Ionicons name="shield-checkmark-outline" size={20} color="#0d9488" style={{ marginRight: 10 }} />
           <View style={{ flex: 1 }}>
             <Text style={styles.bannerTitle}>Choose a preferred verification method</Text>
-            <Text style={styles.bannerSub}>Add an extra layer of security to your account[cite: 67].</Text>
+            <Text style={styles.bannerSub}>Add an extra layer of security to your account.</Text>
           </View>
         </View>
 
@@ -75,7 +75,7 @@ export default function Settings2FAScreen() {
               <Ionicons name="lock-closed-outline" size={18} color="#0d9488" style={{ marginRight: 8 }} />
               <View>
                 <Text style={styles.modalBannerTitle}>Enable {method} Verification</Text>
-                <Text style={styles.modalBannerSub}>Input your {method === 'Email' ? 'email address' : 'phone number'} to receive an OTP[cite: 64, 66]</Text>
+                <Text style={styles.modalBannerSub}>Input your {method === 'Email' ? 'email address' : 'phone number'} to receive an OTP</Text>
               </View>
             </View>
 
@@ -83,7 +83,7 @@ export default function Settings2FAScreen() {
               <Text style={styles.label}>{method === 'Email' ? 'Email Address' : 'Phone Number'}</Text>
               <TextInput 
                 style={styles.input} 
-                placeholder={method === 'Email' ? 'Enter your email address[cite: 64]' : 'Enter your phone number[cite: 66]'} 
+                placeholder={method === 'Email' ? 'Enter your email address' : 'Enter your phone number'} 
                 placeholderTextColor="#9ca3af"
                 value={inputValue}
                 onChangeText={setInputValue}
@@ -115,7 +115,7 @@ export default function Settings2FAScreen() {
               <Ionicons name="lock-closed-outline" size={18} color="#0d9488" style={{ marginRight: 8 }} />
               <View>
                 <Text style={styles.modalBannerTitle}>Verify Your Identity</Text>
-                <Text style={styles.modalBannerSub}>Enter the OTP to continue setting up 2FA[cite: 63]</Text>
+                <Text style={styles.modalBannerSub}>Enter the OTP to continue setting up 2FA</Text>
               </View>
             </View>
 
@@ -123,16 +123,16 @@ export default function Settings2FAScreen() {
               <Text style={styles.label}>One-time Password (OTP)</Text>
               <TextInput 
                 style={styles.input} 
-                placeholder="Enter OTP[cite: 63]" 
+                placeholder="Enter OTP" 
                 placeholderTextColor="#9ca3af"
                 keyboardType="numeric"
               />
             </View>
 
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%', marginBottom: 20 }}>
-              <Text style={{ fontSize: 12, color: '#6b7280' }}>Didn’t receive a code?[cite: 63]</Text>
+              <Text style={{ fontSize: 12, color: '#6b7280' }}>Didn’t receive a code?</Text>
               <TouchableOpacity onPress={() => alert('OTP Resent!')}>
-                <Text style={{ fontSize: 12, fontWeight: '700', color: '#0b4f8c' }}>Resend OTP[cite: 63]</Text>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#0b4f8c' }}>Resend OTP</Text>
               </TouchableOpacity>
             </View>
 

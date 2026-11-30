@@ -25,7 +25,7 @@ export default function SettingsScreen() {
               <Ionicons name="business-outline" size={20} color="#0b4f8c" style={{ marginRight: 12 }} />
               <View>
                 <Text style={styles.rowTitle}>Business Information</Text>
-                <Text style={styles.rowSub}>Name, category, location and details[cite: 72]</Text>
+                <Text style={styles.rowSub}>Name, category, location and details</Text>
               </View>
             </View>
             <Ionicons name="chevron-forward" size={18} color="#9ca3af" />
@@ -48,12 +48,12 @@ export default function SettingsScreen() {
 
           <View style={styles.divider} />
 
-          <TouchableOpacity style={styles.rowItem} onPress={() => alert('Privacy & Data Policy')}>
+          <TouchableOpacity style={styles.rowItem} onPress={() => router.push('../settings-privacy')}>
             <View style={styles.rowLeft}>
               <Ionicons name="document-text-outline" size={20} color="#0b4f8c" style={{ marginRight: 12 }} />
               <View>
                 <Text style={styles.rowTitle}>Privacy and Data Policy</Text>
-                <Text style={styles.rowSub}>See how your records and data are protected[cite: 72]</Text>
+                <Text style={styles.rowSub}>See how your records and data are protected</Text>
               </View>
             </View>
             <Ionicons name="chevron-forward" size={18} color="#9ca3af" />
@@ -61,12 +61,27 @@ export default function SettingsScreen() {
 
           <View style={styles.divider} />
 
-          <TouchableOpacity style={styles.rowItem} onPress={() => alert('Terms and Condition')}>
+          <TouchableOpacity style={styles.rowItem} onPress={() => router.push('../settings-terms')}>
             <View style={styles.rowLeft}>
               <Ionicons name="newspaper-outline" size={20} color="#0b4f8c" style={{ marginRight: 12 }} />
               <View>
-                <Text style={styles.rowTitle}>Terms and Condition</Text>
-                <Text style={styles.rowSub}>See terms and condition of service[cite: 72]</Text>
+                <Text style={styles.rowTitle}>Terms and Conditions</Text>
+                <Text style={styles.rowSub}>See the terms of service</Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#9ca3af" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Support Section */}
+        <Text style={styles.sectionHeader}>Support</Text>
+        <View style={styles.card}>
+          <TouchableOpacity style={styles.rowItem} onPress={() => router.push('../settings-help')}>
+            <View style={styles.rowLeft}>
+              <Ionicons name="help-circle-outline" size={20} color="#0b4f8c" style={{ marginRight: 12 }} />
+              <View>
+                <Text style={styles.rowTitle}>Help & Support</Text>
+                <Text style={styles.rowSub}>Guides, common problems and how to reach us</Text>
               </View>
             </View>
             <Ionicons name="chevron-forward" size={18} color="#9ca3af" />

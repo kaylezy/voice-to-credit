@@ -21,7 +21,7 @@ export default function TwoFactorSuccessScreen() {
 
         <Text style={styles.title}>Two-Factor Authentication Enabled</Text>
         <Text style={styles.subtitle}>
-          Your account has an extra layer of security. You’ll need to complete an additional verification step when signing in[cite: 73].
+          Your account has an extra layer of security. You’ll need to complete an additional verification step when signing in.
         </Text>
 
         <TouchableOpacity 
